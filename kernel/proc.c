@@ -966,6 +966,7 @@ procdump(void)
 
 int getprocs(uint64 user_buf, int max)
 {
+  _Static_assert(NPROC * sizeof(struct pinfo) <= PGSIZE, "getprocs buffer exceeds one page");
   if(max <= 0 || user_buf == 0)
     return -1;
 
@@ -987,6 +988,10 @@ int getprocs(uint64 user_buf, int max)
       kbuf[count].state = p->state;
       kbuf[count].sz = p->sz;
       safestrcpy(kbuf[count].name, p->name, sizeof(kbuf[count].name));
+      kbuf[count].queue_level = p->queue_level;
+      kbuf[count].waiting_ticks = p->waiting_ticks;
+      kbuf[count].burst_time = p->burst_time;
+      kbuf[count].confidence = p->confidence;
       count++;
     }
     release(&p->lock);
