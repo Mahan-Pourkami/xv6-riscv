@@ -18,23 +18,7 @@ static const int prio_to_weight[40] = {
   /*  15 */ 36,    29,    23,    18,    15,
 };
 
-static uint64
-get_min_vruntime(void)
-{
-  struct proc *p;
-  uint64 min_v = 0;
-  int found = 0;
 
-  for (p = proc; p < &proc[NPROC]; p++) {
-    if (p->state == RUNNABLE || p->state == RUNNING) {
-      if (!found || p->vruntime < min_v) {
-        min_v = p->vruntime;
-        found = 1;
-      }
-    }
-  }
-  return min_v;
-}
 
 struct cpu cpus[NCPU];
 
@@ -62,6 +46,23 @@ struct spinlock wait_lock;
 // Allocate a page for each process's kernel stack.
 // Map it high in memory, followed by an invalid
 // guard page.
+static uint64
+get_min_vruntime(void)
+{
+  struct proc *p;
+  uint64 min_v = 0;
+  int found = 0;
+
+  for (p = proc; p < &proc[NPROC]; p++) {
+    if (p->state == RUNNABLE || p->state == RUNNING) {
+      if (!found || p->vruntime < min_v) {
+        min_v = p->vruntime;
+        found = 1;
+      }
+    }
+  }
+  return min_v;
+}
 void
 proc_mapstacks(pagetable_t kpgtbl)
 {
@@ -580,7 +581,7 @@ scheduler(void)
 
     int found = 0;
 
-    #ifdef SCHEDULER_CFS
+    #ifdef SCHED_CFS
     struct proc *best = 0;
     uint64 sum_w = 0;
 
@@ -914,7 +915,7 @@ wakeup(void *chan)
       // go to sleep, also set it back to RUNNING.
       if (p->state == SLEEPING) {
         p->state = RUNNABLE;
-#ifdef SCHEDULER_CFS
+#ifdef SCHED_CFS
         uint64 min_v = get_min_vruntime();
         if (p->vruntime < min_v)
           p->vruntime = min_v;
@@ -1035,12 +1036,12 @@ procdump(void)
     printk("%d %s %s\n", p->pid, state, p->name);
 #endif
 
- #ifdef SCHEDULER_CFS
-    printf("%d %s %s nice=%d vrun=%ld", p->pid, state, p->name, p->nice, p->vruntime);
+ #ifdef SCHED_CFS
+    printk("%d %s %s nice=%d vrun=%ld", p->pid, state, p->name, p->nice, p->vruntime);
 #else
-    printf("%d %s %s", p->pid, state, p->name);
+    printk("%d %s %s", p->pid, state, p->name);
 #endif
-    printf("\n");
+    printk("\n");
   }
 }
 

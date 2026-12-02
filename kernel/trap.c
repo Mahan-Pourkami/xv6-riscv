@@ -22,12 +22,17 @@ trapinit(void)
   initlock(&tickslock, "time");
 }
 
-
-static int
+static int __attribute__((unused))
 timer_should_yield(struct proc *p)
 {
-#ifdef SCHED_MLFQ
+#if defined(SCHED_CFS)
+  (void)p;
+  return 0;
+#elif defined(SCHED_MLFQ)
   int should_yield = 0;
+
+  if (p == 0)
+    return 0;
 
   acquire(&p->lock);
 
@@ -37,7 +42,6 @@ timer_should_yield(struct proc *p)
     if (p->quantum_ticks >= MLFQ_RR_QUANTUM) {
       should_yield = 1;
     }
-
   } else if (p->queue_level == MLFQ_Q2) {
     should_yield = 1; // Temporary Q2 policy
   }
@@ -45,7 +49,6 @@ timer_should_yield(struct proc *p)
   release(&p->lock);
 
   return should_yield;
-
 #else
   (void)p;
   return 1; // Original RR
@@ -71,7 +74,7 @@ usertrap(void)
 
   if ((r_sstatus() & SSTATUS_SPP) != 0)
     panic("usertrap: not from user mode");
- 
+
   // send interrupts and exceptions to kerneltrap(),
   // since we're now in the kernel.
   w_stvec((uint64)kernelvec); //DOC: kernelvec
@@ -112,21 +115,30 @@ usertrap(void)
     kexit(-1);
 
   // give up the CPU if this is a timer interrupt.
-  if (which_dev == 2 && timer_should_yield(p))
-    yield();
-    #ifdef SCHEDULER_CFS
-    if(p != 0 && p->state == RUNNING){
+  if (which_dev == 2) {
+#ifdef SCHED_CFS
+    if (p != 0) {
+      int should_yield = 0;
       acquire(&p->lock);
-      p->vruntime += (1024 * 1000) / p->weight;
-      p->exec_ticks++;
-      int should_yield = (p->exec_ticks >= p->slice);
+      if (p->state == RUNNING) {
+        int w = (p->weight > 0) ? p->weight : 1024;
+        p->vruntime += (1024ULL * 1000ULL) / (uint64)w;
+        p->exec_ticks++;
+        int sl = (p->slice > 0) ? p->slice : 2;
+        if (p->exec_ticks >= sl)
+          should_yield = 1;
+      }
       release(&p->lock);
-      if(should_yield)
+      if (should_yield)
         yield();
     }
+#elif defined(SCHED_MLFQ)
+    if (p != 0 && timer_should_yield(p))
+      yield();
 #else
     yield();
 #endif
+  }
 
   prepare_return();
 
@@ -184,12 +196,12 @@ kerneltrap()
   uint64 sstatus = r_sstatus();
   uint64 scause = r_scause();
 
-  if ((sstatus & SSTATUS_SPP) == 0)
+  if((sstatus & SSTATUS_SPP) == 0)
     panic("kerneltrap: not from supervisor mode");
-  if (intr_get() != 0)
+  if(intr_get() != 0)
     panic("kerneltrap: interrupts enabled");
 
-  if ((which_dev = devintr()) == 0) {
+  if((which_dev = devintr()) == 0){
     // interrupt or trap from an unknown source
     printk("scause=0x%lx sepc=0x%lx stval=0x%lx\n", scause, r_sepc(),
            r_stval());
@@ -197,14 +209,20 @@ kerneltrap()
   }
 
   // give up the CPU if this is a timer interrupt.
-  if (which_dev == 2) {
+  if(which_dev == 2){
+#ifdef SCHED_CFS
     struct proc *p = myproc();
-  #ifdef SCHEDULER_CFS
-    if(p != 0 && p->state == RUNNING){
+    if(p != 0){
+      int should_yield = 0;
       acquire(&p->lock);
-      p->vruntime += (1024 * 1000) / p->weight;
-      p->exec_ticks++;
-      int should_yield = (p->exec_ticks >= p->slice);
+      if(p->state == RUNNING){
+        int w = (p->weight > 0) ? p->weight : 1024;
+        p->vruntime += (1024ULL * 1000ULL) / (uint64)w;
+        p->exec_ticks++;
+        int sl = (p->slice > 0) ? p->slice : 2;
+        if(p->exec_ticks >= sl)
+          should_yield = 1;
+      }
       release(&p->lock);
       if(should_yield)
         yield();
@@ -212,9 +230,6 @@ kerneltrap()
 #else
     yield();
 #endif
-    // Check running process
-    if (p != 0 && timer_should_yield(p))
-      yield();
   }
 
   // the yield() may have caused some traps to occur,
@@ -222,7 +237,6 @@ kerneltrap()
   w_sepc(sepc);
   w_sstatus(sstatus);
 }
-
 void
 clockintr()
 {

@@ -101,9 +101,12 @@ ifeq ($(SCHEDULER),RR)
 	CFLAGS += -DSCHED_RR
 else ifeq ($(SCHEDULER),MLFQ)
 	CFLAGS += -DSCHED_MLFQ
+else ifeq ($(SCHEDULER),CFS)
+CFLAGS += -DSCHED_CFS
 else
   $(error Unsupported scheduler: $(SCHEDULER))
 endif
+
 
 LDFLAGS = -z max-page-size=4096
 
