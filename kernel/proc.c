@@ -1029,12 +1029,18 @@ procdump(void)
     else
       state = "???";
 #ifdef SCHED_MLFQ
-    // Debug snapshot; procdump intentionally does not take locks.
     printk("%d %s %s q=%d wait=%d burst=%d conf=%d\n", p->pid, state, p->name,
            p->queue_level, p->waiting_ticks, p->burst_time, p->confidence);
 #else
     printk("%d %s %s\n", p->pid, state, p->name);
 #endif
+
+ #ifdef SCHEDULER_CFS
+    printf("%d %s %s nice=%d vrun=%ld", p->pid, state, p->name, p->nice, p->vruntime);
+#else
+    printf("%d %s %s", p->pid, state, p->name);
+#endif
+    printf("\n");
   }
 }
 

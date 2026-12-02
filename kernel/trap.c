@@ -71,7 +71,7 @@ usertrap(void)
 
   if ((r_sstatus() & SSTATUS_SPP) != 0)
     panic("usertrap: not from user mode");
-
+ 
   // send interrupts and exceptions to kerneltrap(),
   // since we're now in the kernel.
   w_stvec((uint64)kernelvec); //DOC: kernelvec
@@ -114,6 +114,19 @@ usertrap(void)
   // give up the CPU if this is a timer interrupt.
   if (which_dev == 2 && timer_should_yield(p))
     yield();
+    #ifdef SCHEDULER_CFS
+    if(p != 0 && p->state == RUNNING){
+      acquire(&p->lock);
+      p->vruntime += (1024 * 1000) / p->weight;
+      p->exec_ticks++;
+      int should_yield = (p->exec_ticks >= p->slice);
+      release(&p->lock);
+      if(should_yield)
+        yield();
+    }
+#else
+    yield();
+#endif
 
   prepare_return();
 
@@ -186,7 +199,19 @@ kerneltrap()
   // give up the CPU if this is a timer interrupt.
   if (which_dev == 2) {
     struct proc *p = myproc();
-
+  #ifdef SCHEDULER_CFS
+    if(p != 0 && p->state == RUNNING){
+      acquire(&p->lock);
+      p->vruntime += (1024 * 1000) / p->weight;
+      p->exec_ticks++;
+      int should_yield = (p->exec_ticks >= p->slice);
+      release(&p->lock);
+      if(should_yield)
+        yield();
+    }
+#else
+    yield();
+#endif
     // Check running process
     if (p != 0 && timer_should_yield(p))
       yield();
