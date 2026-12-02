@@ -116,4 +116,11 @@ struct proc {
   int burst_time;         // Estimated burst
   int confidence;         // SJF confidence
   uint quantum_ticks;     // RR slice usage
+
+  // CFS fields
+  int nice;                    
+  int weight;                  
+  uint64 vruntime;             
+  int exec_ticks;             
+  int slice;                   
 };

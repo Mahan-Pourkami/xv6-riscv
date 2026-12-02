@@ -23,3 +23,4 @@
 #define SYS_sync   22
 #define SYS_mlfqset 23 // Test-only scheduler parameters
 #define SYS_getprocs 24
+#define SYS_setnice 25 

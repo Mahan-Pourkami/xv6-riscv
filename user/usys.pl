@@ -45,3 +45,4 @@ entry("uptime");
 entry("sync");
 entry("mlfqset");
 entry("getprocs");
+entry("setnice");

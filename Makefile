@@ -62,6 +62,11 @@ OBJDUMP = $(TOOLPREFIX)objdump
 
 # Deterministic builds.
 DETFLAGS = -ffile-prefix-map=$(CURDIR)=.
+ifndef SCHEDULER
+SCHEDULER = RR
+endif
+
+CFLAGS += -DSCHEDULER_$(SCHEDULER)
 
 CFLAGS = -Wall -Werror -Wno-unknown-attributes -O -fno-omit-frame-pointer -ggdb -gdwarf-2
 CFLAGS += $(DETFLAGS)
@@ -165,6 +170,7 @@ UPROGS=\
 	$U/_mlfqtest\
 	$U/_ps\
     $U/_pstest\
+	$U/_cfstest\
 
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)
